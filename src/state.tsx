@@ -33,7 +33,10 @@ interface AppState {
   setIsPro: (v: boolean) => void;
   refreshPro: () => Promise<void>;
   paywallVisible: boolean;
+  /** The upgrade page was asked for inside the item form, so it opens on top of the form. */
+  paywallInForm: boolean;
   showPaywall: () => void;
+  showPaywallInForm: () => void;
   hidePaywall: () => void;
   ready: boolean;
   /** Bumped whenever inventory data changes, so screens refetch. */
@@ -47,6 +50,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [isPro, setIsPro] = useState(false);
   const [paywallVisible, setPaywallVisible] = useState(false);
+  const [paywallInForm, setPaywallInForm] = useState(false);
   const [ready, setReady] = useState(false);
   const [itemsVersion, setItemsVersion] = useState(0);
 
@@ -93,13 +97,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setIsPro,
       refreshPro,
       paywallVisible,
-      showPaywall: () => setPaywallVisible(true),
+      paywallInForm,
+      showPaywall: () => {
+        setPaywallInForm(false);
+        setPaywallVisible(true);
+      },
+      showPaywallInForm: () => {
+        setPaywallInForm(true);
+        setPaywallVisible(true);
+      },
       hidePaywall: () => setPaywallVisible(false),
       ready,
       itemsVersion,
       bumpItems: () => setItemsVersion((v) => v + 1),
     }),
-    [settings, updateSettings, isPro, refreshPro, paywallVisible, ready, itemsVersion]
+    [settings, updateSettings, isPro, refreshPro, paywallVisible, paywallInForm, ready, itemsVersion]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

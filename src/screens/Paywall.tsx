@@ -44,9 +44,15 @@ function perUnit(pkg: PurchasesPackage | undefined, unit: 'week' | 'year'): stri
   return pkg ? `${pkg.product.priceString}/${unit}` : '';
 }
 
-export default function PaywallModal({ privacyUrl }: { privacyUrl: string }) {
+/**
+ * iOS shows a page only on top of the page that owns it, so there are two of
+ * these: one on the main screen and one (`inForm`) inside the item form. Only
+ * the one that was asked for opens.
+ */
+export default function PaywallModal({ privacyUrl, inForm = false }: { privacyUrl: string; inForm?: boolean }) {
   const theme = useTheme();
-  const { paywallVisible, hidePaywall, setIsPro } = useApp();
+  const { paywallVisible: asked, paywallInForm, hidePaywall, setIsPro } = useApp();
+  const paywallVisible = asked && paywallInForm === inForm;
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
   const [selected, setSelected] = useState<PurchasesPackage | null>(null);
   const [loading, setLoading] = useState(true);
