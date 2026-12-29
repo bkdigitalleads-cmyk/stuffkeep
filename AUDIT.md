@@ -6,11 +6,13 @@
    - Fix: in `parseDollarsToCents`, when the input contains a comma and no period, and the comma is followed by exactly 1 or 2 digits at the end, treat the comma as the decimal point. Otherwise keep stripping commas as thousands separators. (Alternatively, read the locale's decimal separator with expo-localization and normalize it.)
 
 2. [MED] Face ID lock wipes an in-progress Add/Edit item form, and new photos are left as orphan files
+   - FIXED in 1.1.4 (branch claude/notes-keyboard-photos-upgrade-page): what is typed, the photos and the removals are kept while the app is locked and put back after unlocking. The lock screen still replaces the page; the overlay suggested below was not done.
    - Where: src/LockGate.tsx:42-44 and src/LockGate.tsx:53 (replaces `children` while locked), src/screens/ItemForm.tsx:70-88 (`reset()` on remount for a new item; reload from the database for an edit)
    - What happens: a Pro user with the lock on is adding an item, has taken 3 photos and typed a name, and switches to Mail or Safari to look up the price or receipt. On 'background', LockGate unmounts the tree, including the ItemForm modal. After Face ID, the modal reopens empty: the typed fields and the `pendingPhotos` list are lost. The 3 JPEGs stay in Documents/photos with no database row, so they are never cleaned up and still take up space and backup size. Unsaved edits to an existing item are lost the same way.
    - Fix: keep `children` mounted and render the lock screen as an absolute-fill overlay on top of it.
 
 3. [MED] Tapping the photo ✕ permanently deletes the photo right away, and Cancel does not bring it back
+   - FIXED in 1.1.4 (branch claude/notes-keyboard-photos-upgrade-page): the ✕ only takes the photo off the form; Save deletes it, Cancel leaves it on the item.
    - Where: src/screens/ItemForm.tsx:129-136 (`deletePhoto` plus `deletePhotoFile` on tap), src/screens/ItemForm.tsx:241-246 (22pt ✕ with hitSlop 8, no confirmation), src/screens/ItemForm.tsx:204-210 (Cancel only cleans up pending photos)
    - What happens: while editing an item, the user brushes the small red ✕ on the receipt or serial-plate photo. The database row and the JPEG are deleted immediately. Tapping Cancel ("discard changes") does not restore it, so the insurance proof is gone.
    - Fix: show a confirmation Alert before `removePhoto` when editing, or collect removals in state and apply them only on Save.

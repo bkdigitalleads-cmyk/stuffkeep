@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -35,6 +35,9 @@ import { deletePhotoFile, deletePhotoFiles, photoUri, storePhoto } from '../phot
 import { centsToEditable, parseDollarsToCents } from '../money';
 import { maybeRequestReview } from '../reviews';
 import BarcodeScanner from './Scanner';
+import PaywallModal from './Paywall';
+
+const PRIVACY_URL = 'https://bkdigitalleads-cmyk.github.io/stuffkeep/privacy.html';
 
 interface Props {
   visible: boolean;
@@ -42,9 +45,28 @@ interface Props {
   onClose: () => void;
 }
 
+interface Draft {
+  itemId: number | null;
+  name: string;
+  valueText: string;
+  serial: string;
+  notes: string;
+  roomId: number | null;
+  photos: Photo[];
+  removed: Photo[];
+  pendingPhotos: string[];
+}
+
+/**
+ * What is typed in the open form. The Face ID lock takes the whole form off
+ * the screen, so it is kept here and put back after unlocking. In memory
+ * only; Save, Cancel and Delete clear it.
+ */
+let draft: Draft | null = null;
+
 export default function ItemFormModal({ visible, itemId, onClose }: Props) {
   const theme = useTheme();
-  const { isPro, showPaywall, bumpItems } = useApp();
+  const { isPro, showPaywallInForm, bumpItems } = useApp();
   const [name, setName] = useState('');
   const [valueText, setValueText] = useState('');
   const [serial, setSerial] = useState('');
@@ -52,9 +74,11 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
   const [roomId, setRoomId] = useState<number | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [removed, setRemoved] = useState<Photo[]>([]); // taken off with the X, deleted for real on Save
   const [pendingPhotos, setPendingPhotos] = useState<string[]>([]); // stored filenames for a NEW item
   const [scannerOpen, setScannerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const loaded = useRef(false);
   const editing = itemId !== null;
 
   const reset = useCallback(() => {
@@ -64,14 +88,25 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
     setNotes('');
     setRoomId(null);
     setPhotos([]);
+    setRemoved([]);
     setPendingPhotos([]);
   }, []);
 
   useEffect(() => {
+    loaded.current = false;
     if (!visible) return;
     (async () => {
       setRooms(await getRooms());
-      if (itemId !== null) {
+      if (draft && draft.itemId === itemId) {
+        setName(draft.name);
+        setValueText(draft.valueText);
+        setSerial(draft.serial);
+        setNotes(draft.notes);
+        setRoomId(draft.roomId);
+        setPhotos(draft.photos);
+        setRemoved(draft.removed);
+        setPendingPhotos(draft.pendingPhotos);
+      } else if (itemId !== null) {
         const it = await getItem(itemId);
         if (it) {
           setName(it.name);
@@ -80,12 +115,19 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
           setNotes(it.notes);
           setRoomId(it.roomId);
           setPhotos(await getPhotos(itemId));
+          setRemoved([]);
         }
       } else {
         reset();
       }
+      loaded.current = true;
     })();
   }, [visible, itemId, reset]);
+
+  useEffect(() => {
+    if (!visible || !loaded.current) return;
+    draft = { itemId, name, valueText, serial, notes, roomId, photos, removed, pendingPhotos };
+  }, [visible, itemId, name, valueText, serial, notes, roomId, photos, removed, pendingPhotos]);
 
   const photoCount = editing ? photos.length : pendingPhotos.length;
   const photoCap = isPro ? PRO_PHOTOS_PER_ITEM : FREE_PHOTOS_PER_ITEM;
@@ -93,7 +135,7 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
   const pickPhoto = async (fromCamera: boolean) => {
     if (photoCount >= photoCap) {
       if (!isPro) {
-        showPaywall();
+        showPaywallInForm();
       } else {
         Alert.alert('Photo limit', `Up to ${PRO_PHOTOS_PER_ITEM} photos per item.`);
       }
@@ -115,7 +157,8 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
       const stored = await storePhoto(result.assets[0].uri);
       if (editing && itemId !== null) {
         await addPhoto(itemId, stored);
-        setPhotos(await getPhotos(itemId));
+        const all = await getPhotos(itemId);
+        setPhotos(all.filter((p) => !removed.some((r) => r.id === p.id)));
         bumpItems();
       } else {
         setPendingPhotos((p) => [...p, stored]);
@@ -126,13 +169,11 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
     }
   };
 
-  const removePhoto = async (index: number) => {
+  const removePhoto = (index: number) => {
     if (editing) {
-      const p = photos[index];
-      const path = await deletePhoto(p.id);
-      if (path) deletePhotoFile(path);
+      // Only off the form: Save deletes it for real, Cancel leaves it on the item.
+      setRemoved([...removed, photos[index]]);
       setPhotos(photos.filter((_, i) => i !== index));
-      bumpItems();
     } else {
       deletePhotoFile(pendingPhotos[index]);
       setPendingPhotos(pendingPhotos.filter((_, i) => i !== index));
@@ -170,6 +211,10 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
       };
       if (editing && itemId !== null) {
         await updateItem(itemId, input);
+        for (const p of removed) {
+          const path = await deletePhoto(p.id);
+          if (path) deletePhotoFile(path);
+        }
       } else {
         const newId = await insertItem(input);
         for (const p of pendingPhotos) await addPhoto(newId, p);
@@ -177,6 +222,7 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       bumpItems();
+      draft = null;
       reset();
       onClose();
     } finally {
@@ -195,6 +241,7 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
           const paths = await deleteItem(itemId);
           deletePhotoFiles(paths);
           bumpItems();
+          draft = null;
           onClose();
         },
       },
@@ -205,6 +252,7 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
     if (!editing && pendingPhotos.length) {
       deletePhotoFiles(pendingPhotos);
     }
+    draft = null;
     reset();
     onClose();
   };
@@ -216,6 +264,7 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={cancel}>
       <KeyboardAvoidingView
+        enabled={Platform.OS !== 'ios'}
         style={{ flex: 1, backgroundColor: theme.bg }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
@@ -233,7 +282,7 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView automaticallyAdjustKeyboardInsets contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.photoRow}>
             {photoTiles.map((t, i) => (
               <View key={t.key} style={styles.photoWrap}>
@@ -353,6 +402,7 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
               placeholder="Bought 2024 at Best Buy, receipt in email…"
               placeholderTextColor={theme.textFaint}
               multiline
+              scrollEnabled={false}
             />
           </Card>
 
@@ -372,6 +422,7 @@ export default function ItemFormModal({ visible, itemId, onClose }: Props) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           }}
         />
+        <PaywallModal privacyUrl={PRIVACY_URL} inForm />
       </KeyboardAvoidingView>
     </Modal>
   );
