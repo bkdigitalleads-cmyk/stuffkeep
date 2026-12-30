@@ -35,14 +35,16 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "StuffKeep uses the camera to photograph your belongings and scan barcodes or serial numbers for your inventory."
+          "cameraPermission": "StuffKeep uses the camera to photograph your belongings and scan barcodes or serial numbers for your inventory.",
+          "microphonePermission": false
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "StuffKeep lets you attach photos of your belongings from your library to your inventory.",
-          "cameraPermission": "StuffKeep uses the camera to photograph your belongings for your inventory."
+          "cameraPermission": "StuffKeep uses the camera to photograph your belongings for your inventory.",
+          "microphonePermission": false
         }
       ]
     ],
