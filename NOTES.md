@@ -2,6 +2,10 @@
 
 Newest first. One entry per commit: date, version/build, what changed and why.
 
+- 2027-01-01: Website only, no app build (app.json still 1.1.4 build 14; branch claude/site-dashes, pull request, merged on Brian's word the same evening). Every em dash on the site pages is gone (docs/index.html docs/privacy.html): each one became a comma, a colon, a full stop or a pair of brackets, and the page titles use a bar before the app name. No sentence changed its meaning; the privacy page says exactly what it said.
+  - Why: the Jan 1 health check found the site text still carried em dashes (the rule for text other people read is none).
+  - Noticed, not changed: The front page says "StuffKeep Pro unlocks"; the newer apps avoid that word.
+  - Checked: no em dash or &mdash; left in the changed pages (script count), the page's structured data still parses, tag counts unchanged, npx tsc --noEmit passes. .eas/workflows/deploy.yml does not list these files, so the merge starts no EAS build.
 - 2026-12-28: Version 1.1.4 build 14 (from 1.1.3 build 13; branch claude/notes-keyboard-photos-upgrade-page, pull request, NOT merged). Four fixes from the simulator sweep. The fixes were made and tried in the iPhone simulator on Dec 26 and 27 (scratch copies on Brian's Mac, the patches in ~/AppSim/shots) and are applied here unchanged.
   - Keyboard: the Notes box on the item form was covered by the keyboard. The page now moves above it and follows the typing (`automaticallyAdjustKeyboardInsets`, the old KeyboardAvoidingView off on iOS, the Notes box no longer scrolling inside itself). Seen fixed with nine lines of notes.
   - Photos: the red ✕ deleted a photo for good at once, even when the form was then cancelled. It now only takes the photo off the form; Save deletes it, Cancel leaves it on the item (AUDIT.md item 3).
