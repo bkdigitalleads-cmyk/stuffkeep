@@ -162,7 +162,8 @@ export default function PaywallModal({ privacyUrl, inForm = false }: { privacyUr
             Cover your{'\n'}whole home
           </Text>
           <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-            Start with {weeklyTrial ?? '3 days free'}. Ten minutes of documenting today can be worth thousands on the day you file a claim.
+            {weeklyTrial ? `Start with ${weeklyTrial}. ` : ''}
+            Ten minutes of documenting today can be worth thousands on the day you file a claim.
           </Text>
 
           <View style={styles.features}>

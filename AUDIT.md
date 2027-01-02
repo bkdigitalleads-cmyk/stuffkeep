@@ -1,6 +1,7 @@
 # StuffKeep audit (Oct 15 2026)
 ## Findings
 1. [MED] Values typed with a comma decimal are stored 100x too high and inflate the insurance total
+   - FIXED in the version after 1.1.4 (branch claude/comma-decimal-and-trial-line, pull request, not merged yet; the version number goes here when it ships)
    - Where: src/money.ts:8 (strips every comma), src/screens/ItemForm.tsx:288 (`keyboardType="decimal-pad"`)
    - What happens: on an iPhone whose region uses a comma decimal (Germany, France, Spain, Italy, Brazil, and many others, including US users with such a region setting), the iOS decimal pad shows "," instead of ".". The user types `1299,99` for a TV, `parseDollarsToCents` removes the comma, and the item is saved as $129,999. The Home hero total, the room totals, the PDF "Total documented value" and the CSV all show the inflated number.
    - Fix: in `parseDollarsToCents`, when the input contains a comma and no period, and the comma is followed by exactly 1 or 2 digits at the end, treat the comma as the decimal point. Otherwise keep stripping commas as thousands separators. (Alternatively, read the locale's decimal separator with expo-localization and normalize it.)
